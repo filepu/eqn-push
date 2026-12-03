@@ -16,14 +16,22 @@ android {
         versionName = "1.0.0"
     }
 
-    // 演示用签名：keystore 随仓库提交，保证每次云端编译出的 APK 签名一致、可以直接覆盖升级。
-    // 这个 key 不保护任何私密数据；正式发布请换成你自己保管的 keystore。
+    // 签名钥匙不放进仓库：keystore.properties 和 keystore/ 目录都被 .gitignore 排除。
+    // 云端编译时由工作流从 GitHub Secrets 还原；本地编译需要自己准备这两个文件。
+    val keystorePropsFile = rootProject.file("keystore.properties")
+    if (!keystorePropsFile.exists()) {
+        throw GradleException("缺少 keystore.properties：云端编译由 GitHub Secrets 生成，本地编译请自备签名钥匙")
+    }
+    val keystoreProps = java.util.Properties().apply {
+        keystorePropsFile.inputStream().use { load(it) }
+    }
+
     signingConfigs {
         create("release") {
-            storeFile = rootProject.file("keystore/eqn-push.jks")
-            storePassword = "eqn-push"
-            keyAlias = "eqn-push"
-            keyPassword = "eqn-push"
+            storeFile = rootProject.file(keystoreProps.getProperty("storeFile"))
+            storePassword = keystoreProps.getProperty("storePassword")
+            keyAlias = keystoreProps.getProperty("keyAlias")
+            keyPassword = keystoreProps.getProperty("keyPassword")
         }
     }
 

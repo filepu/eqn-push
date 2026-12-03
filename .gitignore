@@ -5,3 +5,9 @@ local.properties
 .idea/
 *.iml
 .DS_Store
+
+# 签名钥匙：只放在 GitHub Secrets / 本地，不进仓库
+keystore/
+keystore.properties
+*.jks
+*.p12

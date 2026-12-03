@@ -58,4 +58,15 @@
 
 ## 签名说明
 
-`keystore/eqn-push.jks` 是随仓库提交的演示签名（口令 `eqn-push`），只为保证每次云端编译出的 APK 签名一致、能直接覆盖升级，不保护任何私密数据。要正式发布请换成自己保管的 keystore 并改用 GitHub Secrets。
+签名钥匙**不在仓库里**，由两个 GitHub Secrets 还原：
+
+| Secret | 内容 |
+| --- | --- |
+| `KEYSTORE_BASE64` | `keystore/eqn-push.p12` 的 base64 |
+| `KEYSTORE_PASSWORD` | keystore 口令 |
+
+工作流在编译前把它们还原成 `keystore/eqn-push.p12` 和 `keystore.properties`（都在 `.gitignore` 里）。缺少这两个文件时 Gradle 会直接报错，不会产出未签名的 APK。
+
+换钥匙或改口令后，旧 APK 签名不同，需要先卸载旧版再安装新版。
+
+本地编译：在仓库根目录自备 `keystore/eqn-push.p12` 和 `keystore.properties`（`storeFile`、`storePassword`、`keyAlias`、`keyPassword` 四项）。

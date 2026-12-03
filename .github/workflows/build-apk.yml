@@ -28,6 +28,21 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Restore signing keystore from secrets
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          umask 077
+          mkdir -p keystore
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > keystore/eqn-push.p12
+          {
+            echo 'storeFile=keystore/eqn-push.p12'
+            echo "storePassword=$KEYSTORE_PASSWORD"
+            echo 'keyAlias=eqn-push'
+            echo "keyPassword=$KEYSTORE_PASSWORD"
+          } > keystore.properties
+
       - name: Build release APK
         run: ./gradlew :app:assembleRelease --no-daemon --stacktrace
 
