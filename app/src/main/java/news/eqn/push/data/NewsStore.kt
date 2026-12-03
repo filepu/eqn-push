@@ -22,12 +22,15 @@ object NewsStore {
     private const val KEY_KEYWORD = "keyword"
     private const val KEY_SOUND = "sound"
     private const val KEY_PRIMED = "primed"
-    private const val MAX_HISTORY = 200
+    private const val MAX_HISTORY = 300
     private const val MAX_SEEN = 1500
 
     private var prefs: SharedPreferences? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val seen = LinkedHashSet<String>()
+
+    /** 去重键 → 信息流里对应条目的 id，用来判断「这条已经在列表里了」。 */
+    private val keyToItemId = HashMap<String, String>()
 
     private val _items = MutableStateFlow<List<NewsItem>>(emptyList())
     val items: StateFlow<List<NewsItem>> = _items.asStateFlow()
@@ -64,7 +67,11 @@ object NewsStore {
         runCatching {
             val arr = JSONArray(p.getString(KEY_HISTORY, "[]"))
             val list = ArrayList<NewsItem>()
-            for (i in 0 until arr.length()) list.add(fromJson(arr.getJSONObject(i)))
+            for (i in 0 until arr.length()) {
+                val item = fromJson(arr.getJSONObject(i))
+                list.add(item)
+                item.keys.ifEmpty { listOf(item.id) }.forEach { keyToItemId[it] = item.id }
+            }
             _items.value = list
         }
     }
@@ -100,17 +107,25 @@ object NewsStore {
         return true
     }
 
-    /** 新条目入库；任一去重键已见过则返回 false。 */
+    /**
+     * 记下这条快讯。返回值表示「之前从没见过，应该推送通知」。
+     * 之前见过、但不在信息流里的条目（比如旧版本只登记未入列表的补漏条目）也会补进列表，只是不再通知。
+     */
     @Synchronized
     fun add(item: NewsItem, keys: Collection<String>): Boolean {
-        if (keys.any { it in seen }) return false
+        val isNew = keys.none { it in seen }
         addSeen(keys)
-        val list = ArrayList(_items.value)
-        list.add(0, item)
-        while (list.size > MAX_HISTORY) list.removeAt(list.size - 1)
-        _items.value = list
+        val existingId = keys.firstNotNullOfOrNull { keyToItemId[it] }
+        if (existingId == null) {
+            val list = ArrayList(_items.value)
+            val pos = list.indexOfFirst { it.timestampSec < item.timestampSec }
+            if (pos < 0) list.add(item) else list.add(pos, item)
+            while (list.size > MAX_HISTORY) list.removeAt(list.size - 1)
+            _items.value = list
+        }
+        keys.forEach { keyToItemId[it] = item.id }
         persist()
-        return true
+        return isNew && existingId == null
     }
 
     @Synchronized
@@ -153,11 +168,14 @@ object NewsStore {
         put("url", i.url ?: JSONObject.NULL)
         put("ts", i.timestampSec)
         put("bf", i.backfilled)
+        put("keys", JSONArray(i.keys))
     }
 
     private fun fromJson(o: JSONObject): NewsItem {
         val coinsArr = o.optJSONArray("coins")
         val coins = if (coinsArr == null) emptyList() else (0 until coinsArr.length()).map { coinsArr.getString(it) }
+        val keysArr = o.optJSONArray("keys")
+        val keys = if (keysArr == null) emptyList() else (0 until keysArr.length()).map { keysArr.getString(it) }
         val url = if (o.isNull("url")) null else o.optString("url").takeIf { it.isNotBlank() }
         return NewsItem(
             id = o.getString("id"),
@@ -167,6 +185,7 @@ object NewsStore {
             url = url,
             timestampSec = o.optLong("ts"),
             backfilled = o.optBoolean("bf"),
+            keys = keys,
         )
     }
 }

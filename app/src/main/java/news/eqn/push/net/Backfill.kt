@@ -14,14 +14,14 @@ import java.time.Instant
  * 文档要求轮询不超过 1 次/秒；这里只在每次连接建立后拉一次。
  */
 object Backfill {
-    private const val URL = "https://api.eqn.news/public/v1/news?channel=main&limit=20"
+    private const val BASE_URL = "https://api.eqn.news/public/v1/news?channel=main&limit="
     private val client = OkHttpClient()
 
     data class Entry(val news: NewsItem, val keys: List<String>)
 
     /** 返回按时间从旧到新排列的条目，方便按顺序入库。 */
-    suspend fun fetch(): List<Entry> = withContext(Dispatchers.IO) {
-        val request = Request.Builder().url(URL).build()
+    suspend fun fetch(limit: Int = 20): List<Entry> = withContext(Dispatchers.IO) {
+        val request = Request.Builder().url(BASE_URL + limit.coerceIn(1, 50)).build()
         client.newCall(request).execute().use { resp ->
             if (!resp.isSuccessful) return@withContext emptyList()
             val body = resp.body?.string() ?: return@withContext emptyList()
@@ -51,6 +51,7 @@ object Backfill {
                     url = url,
                     timestampSec = sec,
                     backfilled = true,
+                    keys = keys,
                 )
                 out.add(Entry(item, keys))
             }

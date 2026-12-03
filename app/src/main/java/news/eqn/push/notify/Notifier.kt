@@ -24,6 +24,7 @@ object Notifier {
 
     const val ID_SERVICE = 1001
     private const val ID_TEST = 2001
+    private const val ID_SUMMARY = 2002
 
     private val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
 
@@ -134,6 +135,26 @@ object Notifier {
             .setContentIntent(pending)
             .build()
         post(context, ID_TEST, notification)
+    }
+
+    /** 离线期间漏掉的快讯超过 3 条时，合并成一条汇总通知。 */
+    fun showSummary(context: Context, count: Int) {
+        val pending = PendingIntent.getActivity(
+            context, ID_SUMMARY,
+            Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            },
+            flags,
+        )
+        val notification = NotificationCompat.Builder(context, CH_NEWS)
+            .setSmallIcon(R.drawable.ic_stat_eqn)
+            .setContentTitle("方程式快讯")
+            .setContentText("离线期间有 $count 条新快讯，点击查看")
+            .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setContentIntent(pending)
+            .build()
+        post(context, ID_SUMMARY, notification)
     }
 
     private fun post(context: Context, id: Int, notification: Notification) {

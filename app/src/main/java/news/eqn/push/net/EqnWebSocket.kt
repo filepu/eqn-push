@@ -139,13 +139,15 @@ class EqnWebSocket(
         val coinsArr = o.optJSONArray("coins_included")
         val coins = if (coinsArr == null) emptyList() else (0 until coinsArr.length()).map { coinsArr.getString(it) }
         val url = if (o.isNull("url")) null else o.optString("url").takeIf { it.isNotBlank() }
+        val id = NewsKeys.ws(ts, title)
         NewsItem(
-            id = NewsKeys.ws(ts, title),
+            id = id,
             title = title,
             source = o.optString("source_name", "EquationNews").ifBlank { "EquationNews" },
             coins = coins,
             url = url,
             timestampSec = ts,
+            keys = listOf(id),
         )
     }.getOrNull()
 }

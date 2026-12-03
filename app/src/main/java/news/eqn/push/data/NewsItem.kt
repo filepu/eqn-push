@@ -8,6 +8,8 @@ data class NewsItem(
     val url: String?,
     val timestampSec: Long,
     val backfilled: Boolean = false,
+    /** 这个条目占用的全部去重键（WebSocket 帧 1 个，REST 条目 1–3 个）。 */
+    val keys: List<String> = emptyList(),
 )
 
 /**

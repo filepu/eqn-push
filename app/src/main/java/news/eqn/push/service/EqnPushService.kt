@@ -110,18 +110,25 @@ class EqnPushService : Service() {
         Notifier.showNews(this, item, NewsStore.sound.value)
     }
 
-    /** 每次连上后用 REST 补齐断线期间漏掉的快讯；首次启动只进信息流、不弹通知。 */
+    /**
+     * 每次连上后用 REST 补齐断线期间漏掉的快讯。
+     * - 第一次启动，或信息流是空的：拉最近 50 条只补进信息流，不弹通知；
+     * - 之后：拉最近 20 条，没见过的才通知；漏得超过 3 条就合并成一条汇总通知。
+     */
     private fun backfill() {
         scope.launch {
-            val entries = runCatching { Backfill.fetch() }.getOrDefault(emptyList())
-            val primed = NewsStore.primed.value
+            val filling = !NewsStore.primed.value || NewsStore.items.value.isEmpty()
+            val entries = runCatching { Backfill.fetch(if (filling) 50 else 20) }.getOrDefault(emptyList())
+            val missed = ArrayList<NewsItem>()
             for (entry in entries) {
-                if (!NewsStore.add(entry.news, entry.keys)) continue
-                if (primed && NewsStore.matchesFilter(entry.news)) {
-                    Notifier.showNews(this@EqnPushService, entry.news, NewsStore.sound.value)
-                }
+                val isNew = NewsStore.add(entry.news, entry.keys)
+                if (!filling && isNew && NewsStore.matchesFilter(entry.news)) missed.add(entry.news)
             }
-            if (!primed && entries.isNotEmpty()) NewsStore.setPrimed(true)
+            when {
+                filling -> if (entries.isNotEmpty()) NewsStore.setPrimed(true)
+                missed.size > 3 -> Notifier.showSummary(this@EqnPushService, missed.size)
+                else -> missed.forEach { Notifier.showNews(this@EqnPushService, it, NewsStore.sound.value) }
+            }
         }
     }
 
