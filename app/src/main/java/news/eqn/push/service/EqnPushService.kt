@@ -1,0 +1,131 @@
+package news.eqn.push.service
+
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.os.Build
+import android.os.IBinder
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import news.eqn.push.data.NewsItem
+import news.eqn.push.data.NewsStore
+import news.eqn.push.net.Backfill
+import news.eqn.push.net.EqnWebSocket
+import news.eqn.push.notify.Notifier
+
+/** 前台服务：常驻 WebSocket，收到快讯就发通知。 */
+class EqnPushService : Service() {
+    companion object {
+        const val ACTION_STOP = "news.eqn.push.STOP"
+
+        val running = MutableStateFlow(false)
+        val status = MutableStateFlow("未启动")
+
+        fun start(context: Context) {
+            ContextCompat.startForegroundService(context, Intent(context, EqnPushService::class.java))
+        }
+
+        fun stop(context: Context) {
+            context.stopService(Intent(context, EqnPushService::class.java))
+        }
+    }
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var loopJob: Job? = null
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP) {
+            NewsStore.setEnabled(false)
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        promote(status.value)
+        running.value = true
+        if (loopJob == null) {
+            loopJob = scope.launch {
+                EqnWebSocket(
+                    onNews = ::handleNews,
+                    onOpen = ::backfill,
+                    onState = ::updateStatus,
+                    isOnline = ::isOnline,
+                ).run()
+            }
+        }
+        return START_STICKY
+    }
+
+    override fun onDestroy() {
+        running.value = false
+        status.value = "未启动"
+        loopJob?.cancel()
+        scope.cancel()
+        super.onDestroy()
+    }
+
+    private fun promote(text: String) {
+        val notification = Notifier.serviceNotification(this, text)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            ServiceCompat.startForeground(
+                this, Notifier.ID_SERVICE, notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
+            )
+        } else {
+            startForeground(Notifier.ID_SERVICE, notification)
+        }
+    }
+
+    private fun updateStatus(text: String) {
+        status.value = text
+        if (running.value) {
+            runCatching {
+                NotificationManagerCompat.from(this)
+                    .notify(Notifier.ID_SERVICE, Notifier.serviceNotification(this, text))
+            }
+        }
+    }
+
+    private fun handleNews(item: NewsItem) {
+        if (!NewsStore.add(item, listOf(item.id))) return
+        if (!NewsStore.matchesFilter(item)) return
+        Notifier.showNews(this, item, NewsStore.sound.value)
+    }
+
+    /** 每次连上后用 REST 补齐断线期间漏掉的快讯；首次启动只记录不推送。 */
+    private fun backfill() {
+        scope.launch {
+            val entries = runCatching { Backfill.fetch() }.getOrDefault(emptyList())
+            val primed = NewsStore.primed.value
+            for (entry in entries) {
+                if (!primed) {
+                    NewsStore.markSeen(entry.keys)
+                    continue
+                }
+                if (!NewsStore.add(entry.news, entry.keys)) continue
+                if (NewsStore.matchesFilter(entry.news)) {
+                    Notifier.showNews(this@EqnPushService, entry.news, NewsStore.sound.value)
+                }
+            }
+            if (!primed && entries.isNotEmpty()) NewsStore.setPrimed(true)
+        }
+    }
+
+    private fun isOnline(): Boolean {
+        val cm = getSystemService(ConnectivityManager::class.java) ?: return true
+        val network = cm.activeNetwork ?: return false
+        val caps = cm.getNetworkCapabilities(network) ?: return false
+        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    }
+}
