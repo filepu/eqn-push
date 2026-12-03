@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -22,7 +24,7 @@ android {
     if (!keystorePropsFile.exists()) {
         throw GradleException("缺少 keystore.properties：云端编译由 GitHub Secrets 生成，本地编译请自备签名钥匙")
     }
-    val keystoreProps = java.util.Properties().apply {
+    val keystoreProps = Properties().apply {
         keystorePropsFile.inputStream().use { load(it) }
     }
 
