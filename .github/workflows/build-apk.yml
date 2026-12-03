@@ -42,9 +42,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          cp app/build/outputs/apk/release/app-release.apk eqn-push.apk
           gh release delete latest --yes --cleanup-tag || true
           gh release create latest \
-            "app/build/outputs/apk/release/app-release.apk#eqn-push.apk" \
+            "eqn-push.apk" \
             --title "latest" \
             --notes "云端编译产物：$(date -u '+%Y-%m-%d %H:%M UTC')，commit ${GITHUB_SHA::7}" \
             --latest
