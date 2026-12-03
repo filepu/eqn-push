@@ -52,7 +52,14 @@ class EqnPushService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        promote(status.value)
+        try {
+            promote(status.value)
+        } catch (e: Exception) {
+            // 前台服务起不来（比如系统限制）：把原因写到状态里，界面能看到。
+            status.value = "启动失败：${e.javaClass.simpleName} ${e.message.orEmpty()}".trim()
+            stopSelf()
+            return START_NOT_STICKY
+        }
         running.value = true
         if (loopJob == null) {
             loopJob = scope.launch {
@@ -103,18 +110,14 @@ class EqnPushService : Service() {
         Notifier.showNews(this, item, NewsStore.sound.value)
     }
 
-    /** 每次连上后用 REST 补齐断线期间漏掉的快讯；首次启动只记录不推送。 */
+    /** 每次连上后用 REST 补齐断线期间漏掉的快讯；首次启动只进信息流、不弹通知。 */
     private fun backfill() {
         scope.launch {
             val entries = runCatching { Backfill.fetch() }.getOrDefault(emptyList())
             val primed = NewsStore.primed.value
             for (entry in entries) {
-                if (!primed) {
-                    NewsStore.markSeen(entry.keys)
-                    continue
-                }
                 if (!NewsStore.add(entry.news, entry.keys)) continue
-                if (NewsStore.matchesFilter(entry.news)) {
+                if (primed && NewsStore.matchesFilter(entry.news)) {
                     Notifier.showNews(this@EqnPushService, entry.news, NewsStore.sound.value)
                 }
             }

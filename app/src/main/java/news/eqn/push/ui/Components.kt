@@ -90,9 +90,11 @@ fun NoticeCard(title: String, body: String, actionLabel: String, onAction: () ->
     }
 }
 
-/** 连接异常时的一行状态（重连中、等待网络等）。 */
+/** 连接异常时的一行状态（重连中、等待网络、启动失败等）。 */
 @Composable
 fun StatusStrip(text: String) {
+    val busy = text.startsWith("连接中") || text.startsWith("重连中") || text.startsWith("等待")
+    val failed = text.startsWith("启动失败")
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -100,11 +102,13 @@ fun StatusStrip(text: String) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
+        if (busy) {
+            CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
+        }
         Text(
             text,
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }

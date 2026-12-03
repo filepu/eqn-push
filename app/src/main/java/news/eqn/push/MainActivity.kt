@@ -44,6 +44,7 @@ import news.eqn.push.data.NewsStore
 import news.eqn.push.service.EqnPushService
 import news.eqn.push.ui.NewsRow
 import news.eqn.push.ui.NoticeCard
+import news.eqn.push.ui.ensurePushRunning
 import news.eqn.push.ui.StatusStrip
 import news.eqn.push.ui.notifGranted
 import news.eqn.push.ui.openNotifSettings
@@ -54,6 +55,11 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent { EqnPushTheme { FeedScreen() } }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        ensurePushRunning(this)
     }
 }
 

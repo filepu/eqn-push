@@ -26,7 +26,16 @@ fun batteryUnrestricted(context: Context): Boolean =
 
 fun startPush(context: Context) {
     NewsStore.setEnabled(true)
-    EqnPushService.start(context)
+    try {
+        EqnPushService.start(context)
+    } catch (e: Exception) {
+        EqnPushService.status.value = "启动失败：${e.javaClass.simpleName} ${e.message.orEmpty()}".trim()
+    }
+}
+
+/** 开关是开的但服务没在跑（进程被杀、划掉卡片、更新安装后）时，重新拉起服务。 */
+fun ensurePushRunning(context: Context) {
+    if (NewsStore.enabled.value && !EqnPushService.running.value) startPush(context)
 }
 
 fun stopPush(context: Context) {
