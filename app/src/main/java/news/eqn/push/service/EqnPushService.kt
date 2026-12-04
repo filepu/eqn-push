@@ -23,6 +23,7 @@ import news.eqn.push.data.NewsStore
 import news.eqn.push.net.Backfill
 import news.eqn.push.net.EqnWebSocket
 import news.eqn.push.notify.Notifier
+import news.eqn.push.tts.TtsSpeaker
 
 /** 前台服务：常驻 WebSocket，收到快讯就发通知。 */
 class EqnPushService : Service() {
@@ -43,6 +44,7 @@ class EqnPushService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var loopJob: Job? = null
+    private var tts: TtsSpeaker? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -77,6 +79,8 @@ class EqnPushService : Service() {
     override fun onDestroy() {
         running.value = false
         status.value = "未启动"
+        tts?.shutdown()
+        tts = null
         loopJob?.cancel()
         scope.cancel()
         super.onDestroy()
@@ -108,6 +112,12 @@ class EqnPushService : Service() {
         if (!NewsStore.add(item, listOf(item.id))) return
         if (!NewsStore.matchesFilter(item)) return
         Notifier.showNews(this, item, NewsStore.sound.value)
+        if (NewsStore.tts.value) {
+            runCatching {
+                val speaker = tts ?: TtsSpeaker(this).also { tts = it; it.start() }
+                speaker.speak(item)
+            }
+        }
     }
 
     /**

@@ -6,7 +6,7 @@
 - 前台服务常驻，熄屏 / 退后台也能第一时间收到
 - WebSocket 不回放历史：每次连上后用 REST 补齐断线期间漏掉的快讯，并自动去重
 - 可按币种、关键词过滤，可切换响铃 / 静音
-- 为后续 TTS 语音播报预留了权限与通知渠道（功能尚未接入）
+- 语音播报：用手机自带的系统 TTS 引擎朗读快讯标题，离线、零成本，可调语速、可试听
 
 ## 云端编译
 
@@ -24,7 +24,7 @@
 
 1. 下载 APK 安装（需要允许「安装未知来源应用」）。
 2. 打开 App，主界面就是推送信息流；顶部提示条点「开启」给通知权限并启动后台推送。
-3. 右上角齿轮进入设置：开关推送、按币种 / 关键词过滤、静音、电池优化、发测试通知、清空信息流。
+3. 右上角齿轮进入设置：开关推送、按币种 / 关键词过滤、静音、语音播报（开关 / 语速 / 试听）、电池优化、发测试通知、清空信息流。
 
 ## 权限说明
 
@@ -37,16 +37,20 @@
 | `RECEIVE_BOOT_COMPLETED` | 开机后自动恢复推送 | 普通 |
 | `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | 用户主动申请电池白名单 | 需用户操作 |
 
-### TTS 预留（当前不申请、不使用）
+### 语音播报（系统 TTS）
+
+用手机自带的 TTS 引擎（`android.speech.tts.TextToSpeech`）朗读「币种 + 标题」，最多 80 字，离线、零成本。引擎不可用或缺少中文语音包时只跳过朗读，不影响通知。
+
+相关声明：
 
 | 权限 / 声明 | 用途 |
 | --- | --- |
-| `FOREGROUND_SERVICE_MEDIA_PLAYBACK` | 后台持续播报用的媒体型前台服务 |
-| `MODIFY_AUDIO_SETTINGS` | 播报时调节音量 / 音频路由 |
-| `BLUETOOTH_CONNECT`（可选） | 以后若要识别蓝牙耳机 / 车机连接状态再启用 |
+| `MODIFY_AUDIO_SETTINGS` | 播报时的音量 / 音频路由 |
 | `<queries>` 中的 `TTS_SERVICE` | Android 11+ 发现系统已安装的 TTS 引擎 |
+| `FOREGROUND_SERVICE_MEDIA_PLAYBACK` | 预留：以后要做锁屏 / 通知栏媒体控制时改用媒体型前台服务 |
+| `BLUETOOTH_CONNECT`（可选） | 预留：以后若要识别蓝牙耳机 / 车机连接状态再启用 |
 
-对应代码入口：`app/src/main/java/news/eqn/push/tts/TtsSpeaker.kt`，通知渠道 `Notifier.CH_TTS`。
+代码入口：`app/src/main/java/news/eqn/push/tts/TtsSpeaker.kt`；通知渠道 `Notifier.CH_TTS`（预留）。
 
 ## 数据来源
 

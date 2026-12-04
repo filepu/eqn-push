@@ -22,6 +22,8 @@ object NewsStore {
     private const val KEY_KEYWORD = "keyword"
     private const val KEY_SOUND = "sound"
     private const val KEY_PRIMED = "primed"
+    private const val KEY_TTS = "tts"
+    private const val KEY_TTS_RATE = "tts_rate"
     private const val MAX_HISTORY = 300
     private const val MAX_SEEN = 1500
 
@@ -51,6 +53,14 @@ object NewsStore {
     private val _primed = MutableStateFlow(false)
     val primed: StateFlow<Boolean> = _primed.asStateFlow()
 
+    /** 语音播报（系统 TTS）。 */
+    private val _tts = MutableStateFlow(false)
+    val tts: StateFlow<Boolean> = _tts.asStateFlow()
+
+    /** 语速，0.6–1.6，默认 1.0。 */
+    private val _ttsRate = MutableStateFlow(1.0f)
+    val ttsRate: StateFlow<Float> = _ttsRate.asStateFlow()
+
     fun init(context: Context) {
         if (prefs != null) return
         val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -60,6 +70,8 @@ object NewsStore {
         _keyword.value = p.getString(KEY_KEYWORD, "").orEmpty()
         _sound.value = p.getBoolean(KEY_SOUND, true)
         _primed.value = p.getBoolean(KEY_PRIMED, false)
+        _tts.value = p.getBoolean(KEY_TTS, false)
+        _ttsRate.value = p.getFloat(KEY_TTS_RATE, 1.0f)
         runCatching {
             val arr = JSONArray(p.getString(KEY_SEEN, "[]"))
             for (i in 0 until arr.length()) seen.add(arr.getString(i))
@@ -79,6 +91,13 @@ object NewsStore {
     fun setEnabled(value: Boolean) = putBoolean(KEY_ENABLED, value, _enabled)
     fun setSound(value: Boolean) = putBoolean(KEY_SOUND, value, _sound)
     fun setPrimed(value: Boolean) = putBoolean(KEY_PRIMED, value, _primed)
+    fun setTts(value: Boolean) = putBoolean(KEY_TTS, value, _tts)
+
+    fun setTtsRate(value: Float) {
+        val rate = value.coerceIn(0.6f, 1.6f)
+        _ttsRate.value = rate
+        prefs?.edit()?.putFloat(KEY_TTS_RATE, rate)?.apply()
+    }
 
     fun setCoins(value: String) {
         _coins.value = value

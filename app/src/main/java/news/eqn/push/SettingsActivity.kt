@@ -26,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -50,9 +51,11 @@ import news.eqn.push.ui.SettingsCard
 import news.eqn.push.ui.batteryUnrestricted
 import news.eqn.push.ui.notifGranted
 import news.eqn.push.ui.openNotifSettings
+import news.eqn.push.ui.openTtsSettings
 import news.eqn.push.ui.requestBattery
 import news.eqn.push.ui.startPush
 import news.eqn.push.ui.stopPush
+import news.eqn.push.tts.TtsSpeaker
 
 class SettingsActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -71,9 +74,18 @@ fun SettingsScreen(onBack: () -> Unit) {
     val coins by NewsStore.coins.collectAsState()
     val keyword by NewsStore.keyword.collectAsState()
     val sound by NewsStore.sound.collectAsState()
+    val tts by NewsStore.tts.collectAsState()
+    val ttsRate by NewsStore.ttsRate.collectAsState()
 
     var hasNotif by remember { mutableStateOf(notifGranted(context)) }
     var batteryOk by remember { mutableStateOf(batteryUnrestricted(context)) }
+
+    // 试听用的独立引擎实例，离开设置页就释放。
+    val tester = remember { TtsSpeaker(context) }
+    DisposableEffect(Unit) {
+        tester.start()
+        onDispose { tester.shutdown() }
+    }
 
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         hasNotif = notifGranted(context)
@@ -187,16 +199,47 @@ fun SettingsScreen(onBack: () -> Unit) {
                         Text("响铃 + 震动", modifier = Modifier.weight(1f))
                         Switch(checked = sound, onCheckedChange = NewsStore::setSound)
                     }
+                }
+            }
+
+            item {
+                SettingsCard("语音播报") {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("语音播报（TTS）")
+                            Text("朗读快讯标题")
                             Text(
-                                "权限与通知渠道已预留，功能待接入",
+                                "用手机自带的 TTS 引擎，离线、不花钱",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        Switch(checked = false, onCheckedChange = null, enabled = false)
+                        Switch(checked = tts, onCheckedChange = NewsStore::setTts)
+                    }
+                    if (tts) {
+                        Text(
+                            "语速 ${"%.1f".format(ttsRate)}×",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        Slider(
+                            value = ttsRate,
+                            onValueChange = NewsStore::setTtsRate,
+                            valueRange = 0.6f..1.6f,
+                            steps = 9,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = {
+                                tester.speakWhenReady("这是方程式快讯的语音播报测试")
+                            }) { Text("试听") }
+                            OutlinedButton(onClick = { openTtsSettings(context) }) {
+                                Text("系统语音设置")
+                            }
+                        }
+                        Text(
+                            "没声音时点「系统语音设置」检查是否装了中文语音包。",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
             }

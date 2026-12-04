@@ -67,6 +67,19 @@ fun requestBattery(context: Context) {
     }
 }
 
+/** 打开系统的文字转语音设置（不同 ROM 的入口名不一样，逐个试）。 */
+fun openTtsSettings(context: Context) {
+    val intents = listOf(
+        Intent("com.android.settings.TTS_SETTINGS"),
+        Intent(android.speech.tts.TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA),
+        Intent(Settings.ACTION_SETTINGS),
+    )
+    for (intent in intents) {
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (runCatching { context.startActivity(intent) }.isSuccess) return
+    }
+}
+
 fun timeText(sec: Long): String {
     val now = System.currentTimeMillis() / 1000
     val pattern = if (now - sec < 86_400) "HH:mm:ss" else "MM-dd HH:mm"
