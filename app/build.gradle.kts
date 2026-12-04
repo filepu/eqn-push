@@ -14,8 +14,8 @@ android {
         applicationId = "news.eqn.push"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "1.1.1"
     }
 
     // 签名钥匙不放进仓库：keystore.properties 和 keystore/ 目录都被 .gitignore 排除。

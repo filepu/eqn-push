@@ -208,7 +208,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text("朗读快讯标题")
                             Text(
-                                "用手机自带的 TTS 引擎，离线、不花钱",
+                                "用手机自带的 TTS 引擎",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -251,7 +251,11 @@ fun SettingsScreen(onBack: () -> Unit) {
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Button(
-                            onClick = { Notifier.showTest(context) },
+                            onClick = {
+                                Notifier.showTest(context)
+                                // 测通知顺带测语音，不用等真的来一条快讯
+                                if (tts) tester.speakWhenReady("测试通知，通知和语音播报都正常")
+                            },
                             modifier = Modifier.weight(1f),
                         ) { Text("发测试通知") }
                         OutlinedButton(
