@@ -6,6 +6,7 @@ import android.speech.tts.UtteranceProgressListener
 import kotlinx.coroutines.flow.MutableStateFlow
 import news.eqn.push.data.NewsItem
 import news.eqn.push.data.NewsStore
+import news.eqn.push.notify.Notifier
 import java.util.Locale
 
 /**
@@ -143,14 +144,14 @@ class TtsSpeaker(context: Context) {
         failed = false
     }
 
+    /** 念的内容与通知正文完全一致，只做朗读需要的清理（去掉 $、*，压空格，截断）。 */
     private fun buildText(item: NewsItem): String {
-        val coins = if (item.coins.isEmpty()) "" else item.coins.joinToString("、") + "，"
-        val title = item.title
+        val raw = Notifier.bodyText(item)
+            .replace("$", "")
             .replace("*", "")
             .replace("＊", "")
             .trim()
             .replace(Regex("\\s+"), " ")
-        val clipped = if (title.length > MAX_CHARS) title.take(MAX_CHARS) + "。" else title
-        return coins + clipped
+        return if (raw.length > MAX_CHARS) raw.take(MAX_CHARS) + "。" else raw
     }
 }

@@ -102,8 +102,7 @@ object Notifier {
             }
         }
         val pending = PendingIntent.getActivity(context, item.id.hashCode(), intent, flags)
-        val coins = if (item.coins.isEmpty()) "" else item.coins.joinToString(" ") { "$$it" }
-        val text = if (coins.isEmpty()) item.title else "$coins  ${item.title}"
+        val text = bodyText(item)
         val notification = NotificationCompat.Builder(context, if (sound) CH_NEWS else CH_NEWS_SILENT)
             .setSmallIcon(R.drawable.ic_stat_eqn)
             .setContentTitle(item.source.ifBlank { "方程式新闻" })
@@ -118,6 +117,15 @@ object Notifier {
         post(context, item.id.hashCode(), notification)
     }
 
+    /** 通知正文，也是语音要念的内容：币种 + 标题。 */
+    fun bodyText(item: NewsItem): String {
+        val coins = if (item.coins.isEmpty()) "" else item.coins.joinToString(" ") { "$$it" }
+        return if (coins.isEmpty()) item.title else "$coins  ${item.title}"
+    }
+
+    /** 测试通知的正文；语音播报也念这一句，保证文案一致。 */
+    const val TEST_TEXT = "通知权限正常，方程式快讯会推送到这里。"
+
     fun showTest(context: Context) {
         val pending = PendingIntent.getActivity(
             context, ID_TEST,
@@ -129,7 +137,7 @@ object Notifier {
         val notification = NotificationCompat.Builder(context, CH_NEWS)
             .setSmallIcon(R.drawable.ic_stat_eqn)
             .setContentTitle("测试通知")
-            .setContentText("通知权限正常，方程式快讯会推送到这里。")
+            .setContentText(TEST_TEXT)
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setContentIntent(pending)

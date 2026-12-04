@@ -253,8 +253,8 @@ fun SettingsScreen(onBack: () -> Unit) {
                         Button(
                             onClick = {
                                 Notifier.showTest(context)
-                                // 测通知顺带测语音，不用等真的来一条快讯
-                                if (tts) tester.speakWhenReady("测试通知，通知和语音播报都正常")
+                                // 测通知顺带测语音；念的就是通知正文，不用等真的来一条快讯
+                                if (tts) tester.speakWhenReady(Notifier.TEST_TEXT)
                             },
                             modifier = Modifier.weight(1f),
                         ) { Text("发测试通知") }
